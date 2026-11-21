@@ -268,6 +268,72 @@ python3 -m scripts.prepare_tracks
 
 To use replay behavior, switch to the `REPLAY` config and point it at prepared track segments.
 
+
+## Sequential zebra evaluation
+
+The default zebra source is the cleaned, ground-plane drone trajectories from
+Duporge et al. (2025), *Tracking the Flight: Exploring a Computational Framework
+for Analyzing Escape Responses in Plains Zebra (Equus quagga)*:
+https://github.com/neuroinformatics-unit/zebras-stitching
+and https://arxiv.org/abs/2505.16882.
+
+Install the additional reader dependency after updating an existing environment:
+
+```bash
+pip install 'h5py>=3.11'
+python3 -m scripts.eval_zebras --run latest --weights best --episodes 1 --record
+```
+
+The first run automatically downloads a pinned, checksum-verified 4.94 MB HDF5
+file into `data/zebras/drone_escape_clean.h5`. No video-processing packages or
+video downloads are needed. The source has 44 zebras at 29.97 frames/s over
+approximately 210 seconds. It is an escape-response dataset collected during
+simulated predation, suitable as a tracking stress test, not as evidence of
+undisturbed behaviour or validation of drone-induced disturbance.
+
+Use `--individual track_25` to select a zebra, `--tracks-file /path/to/file.h5`
+to read a local copy, or `--prepare-only` to inspect the source without loading
+a policy. The original visualization CSVs omit missing frames and timestamps;
+the evaluator instead reads the cleaned HDF5 and retains original frame indices.
+
+The mean of head and tailbase keypoints defines position. Both keypoints must
+be finite. The ground-plane coordinates have arbitrary scale, so the evaluator
+uses a **2.0 m assumed median head-to-tailbase length**, configurable with
+`--body-length-m`. This is a modelling assumption, not measured metric ground
+truth. The scale factor is assumed length / median source head-tailbase length
+across all finite, positive body lengths in the source. Local plane xy is used
+in metres with z=0. Results include `source.json` recording source commit,
+SHA-256, scale, body-length assumption, frame rate, and gap policy.
+
+Positions are linearly resampled to the trained configuration's `dt` (normally
+0.1 s), without time compression. Missing-data gaps over 0.5 s split tracks;
+shorter gaps may be interpolated. Change this explicitly with `--max-track-gap`.
+There is no endpoint extrapolation or padding. Capacity is checked before model
+loading and evaluation outputs are created. At 2,048 steps and dt=0.1,
+**two complete episodes** fit with the default gap threshold, from `track_25`
+and `track_31`. The first episode uses `track_25` starting at video time 0.
+Incomplete tails are discarded, and windows are deterministic and consecutive
+within each continuous track. Different animals are never joined.
+
+These tracks come from the same short herd video; episodes across zebras are
+not independent recordings. Existing early termination still applies, and the
+next episode starts at its preassigned window.
+
+For the older GPS replay mode, pass the CSV explicitly:
+
+```bash
+python3 -m scripts.eval_zebras --csv data/zebras/Z3864.csv --run latest --episodes 1
+```
+
+This preserves GPS timestamps but assumes linear motion between sparse fixes.
+The separate `scripts.prepare_movebank` workflow is unchanged.
+
+Run replay regression tests with:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_zebra*.py' -v
+```
+
 ## Convenience scripts
 
 The repository also includes batch helpers for running repeated experiments:
@@ -369,6 +435,75 @@ These are useful once the project environment is already set up.
 - Some folders such as `pareto/`, `reward_ablation/`, and `speed_sensitivity/` store experiment artifacts and analysis outputs
 - The `tests/` folder currently looks lightweight, so most validation appears to happen through scripted training, playback, and evaluation runs
 
+## Data Availability
+For purposes of reproducability, users can access part of the data which has already been made public by [Orr Spiegel](https://scholar.google.com/citations?user=1lEq3csAAAAJ&hl=en): https://datarepository.movebank.org/entities/datapackage/a2e2f6f1-e0b4-476f-b108-2208f4b29baa
+The data which has been made public is for the Spur-Winged Lapwings. Folder: _ATLAS tracking of spur-winged lapwings-1of6.csv.zip_ was utilized, containing about 21.5M datapoints. After filteration, where we consider distance traveled, steps traveled, etc, we end up with approximately 400k points. A similar processing procedure was conducted with the pigeon and jackal data.
+
+With regards to ethical collection of the data, all trapping and tagging procedures were authorized by permits 2020/42481, 2021/42733, and 2022/42989 from the Israel Nature and Parks Authority, and the researchers state that no birds were harmed during the tagging process and that all individuals remained active in their respective home ranges after release. For the full public statement of the authors, please see the following article, https://royalsocietypublishing.org/rspb/article/292/2038/20242471/104772/Spur-winged-lapwings-show-spatial-behavioural.
+
 ## License
 
 This repository includes a `LICENSE` file at the project root.
+
+## Baboon trajectory evaluation
+
+Use the Movebank CSV at:
+
+```text
+data/baboons/Collective movement in wild baboons (data from Strandburg-Peshkin et al. 2015).csv
+```
+
+Evaluate an exact checkpoint (keep its saved `config.yaml` in the same directory):
+
+```bash
+python3 -m scripts.eval_baboons --model-path /path/to/run/ppo_best.pt --individual 1 --record
+```
+
+Or select a run folder and its best/last checkpoint:
+
+```bash
+python3 -m scripts.eval_baboons --run /path/to/run --weights best
+# Folder names under runs/ and --run latest also work.
+```
+
+Omit `--individual` to select the first eligible individual in CSV appearance
+order. The reader scans the CSV in chunks, removes invalid/outlier/invisible
+fixes and duplicate timestamps, and retains exactly the earliest **2,048 valid
+GPS fixes from that one individual**, sorted by timestamp. Individuals with
+fewer fixes, or gaps over `--max-gap 2` seconds within their first 2,048 fixes,
+are rejected. It never joins animals or skips to later windows. `--csv` accepts
+an alternative CSV path with the same four required columns.
+
+Coordinates are converted from WGS84 longitude/latitude to local UTM metres.
+Original timestamps and speeds are preserved; interpolation is linear at the
+trained model's `dt`. **2,048 source fixes are different from 2,048 simulation
+steps**: at 1 Hz the selected fixes span 2,047 seconds, while a saved horizon of
+2,048 steps with `dt=0.1` evaluates the first 204.8 seconds. No time compression
+is applied. `--episodes` can evaluate further consecutive full windows within
+those same selected fixes; the default is one episode. Early termination is
+reported and is not padded or restarted.
+
+Inspect/export the selection without weights:
+
+```bash
+python3 -m scripts.eval_baboons --prepare-only --individual 1 --out evals/baboons/selection
+```
+
+Evaluation writes `selected_fixes.csv`, `source.json`, replay tracks,
+`steps.csv`, `episodes.csv`, `summary.json`, a config snapshot, performance and
+trajectory plots under a new timestamped directory in `evals/baboons/`.
+`--record` additionally exports the first episode's video/snapshots using the
+existing viewer (requires ffmpeg). Summary metrics include reward, visibility,
+drone–animal distance, modeled disturbance, tracking loss and safety violations.
+
+As in zebra evaluation, checkpoints must have been trained for one animal and
+the environment's 12-animal-feature observation layout; saved dimensions are
+checked rather than changed. Replay trajectories do not respond to the drone;
+disturbance is evaluated with the saved model parameters. This command evaluates
+an existing policy; it does not train or retune it for baboons.
+
+Regression checks:
+
+```bash
+python3 -m unittest tests.test_baboon_evaluation tests.test_zebra_sequential -v
+```
