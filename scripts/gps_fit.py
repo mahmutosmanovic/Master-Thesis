@@ -610,7 +610,7 @@ def infer_pois_from_exploit(df: pd.DataFrame, eps = 25.0, min_samples = 20, max_
         return np.empty((0, 2), dtype=float)
     
     if max_samples and len(pts) > max_samples:
-        pts = pts.sample(max_samples)
+        pts = pts.sample(max_samples, random_state=0)
 
     X = pts.to_numpy()
     labels = DBSCAN(eps=eps, min_samples=min_samples, algorithm="ball_tree").fit_predict(X)
@@ -1058,6 +1058,8 @@ def evaluate_fit_distribution(
     dt_sim = 0.1,
     n_seeds = 5,
     resource_map_factory=None,
+    x0=None,
+    y0=None,
 ):
     sim_df_high_res = simulate_behavior(
         behavior,
@@ -1065,8 +1067,8 @@ def evaluate_fit_distribution(
         dt=dt_sim,
         n_seeds=n_seeds,
         resource_map_factory=resource_map_factory,
-        x0=float(df["x"].mean()),
-        y0=float(df["y"].mean()),
+        x0=float(df["x"].mean()) if x0 is None else x0,
+        y0=float(df["y"].mean()) if y0 is None else y0,
     )
     
     valid_dts = df["dt"].dropna().to_numpy()

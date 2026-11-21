@@ -15,6 +15,7 @@ from environment import Env
 from model import PPOAgent, MAPPOAgent, SACAgent, DQNAgent
 from .run_utils import load_run, create_eval_dir, save_config_snapshot
 from .centroid import CentroidStandoff
+from .baselines import WildWing, WildWingYaw, Kline2024, Kline2024Yaw, Bennitt2019, Duporge2021
 from .plots.reward_distribution import plot_eval_reward_distribution
 from .plots.policy_heatmap import (
     plot_policy_heatmap_from_csv,
@@ -27,6 +28,12 @@ from .plots.policy_heatmap import (
 
 BASELINES = {
     "centroid": CentroidStandoff,
+    "wildwing": WildWing,
+    "wildwing_yaw": WildWingYaw,
+    "kline2024": Kline2024,
+    "kline2024_yaw": Kline2024Yaw,
+    "bennitt2019": Bennitt2019,
+    "duporge2021": Duporge2021,
 }
 
 STEP_LOG_FIELDS = [
@@ -425,6 +432,8 @@ def run_episode_summary(
     if randomize_dr_scale:
         env.D_R_scale = env.env_rng.uniform(0.22, 1.0)
     obs, info = env.reset(seed=seed)
+    if baseline is not None and hasattr(baseline, "reset"):
+        baseline.reset()
 
     terminated = False
     truncated = False
@@ -722,6 +731,8 @@ def run_episode(
     if randomize_dr_scale:
         env.D_R_scale = env.env_rng.uniform(0.22, 1.0)
     obs, info = env.reset(seed=seed)
+    if baseline is not None and hasattr(baseline, "reset"):
+        baseline.reset()
 
     terminated = False
     truncated = False
@@ -751,6 +762,8 @@ def run_n_steps(env, seed, n_steps, agent=None, agent_type=None, baseline=None, 
     if randomize_dr_scale:
         env.D_R_scale = env.env_rng.uniform(0.22, 1.0)
     obs, info = env.reset(seed=seed)
+    if baseline is not None and hasattr(baseline, "reset"):
+        baseline.reset()
 
     terminated = False
     truncated = False

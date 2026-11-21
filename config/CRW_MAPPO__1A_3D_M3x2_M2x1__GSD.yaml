@@ -43,7 +43,7 @@ drone:
     min_speed: 0
     max_speed: 20
     max_altitude: 150
-    spawn_dist: [90, 110]
+    spawn_dist: [110, 130]
     view_dir: [1, 0, -0.7]
   M3:
     count: 2

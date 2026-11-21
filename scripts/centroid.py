@@ -86,7 +86,9 @@ class CentroidStandoff:
 
         d_feats = self.config.model.space.drone_features
         a_feats = self.config.model.space.animal_features
+        o_feats = self.config.model.space.get("other_drone_features", 0)
         n_a = self.config.animal.env.count
+        animal_start = d_feats + (self.drone_count - 1) * o_feats
 
         for d in range(self.drone_count):
             drone = self.drone_specs[d]
@@ -97,13 +99,13 @@ class CentroidStandoff:
 
             # --- split observation ---
             drone_features = obs_d[:d_feats]
-            animal_obs = obs_d[d_feats:d_feats + n_a * a_feats].reshape(n_a, a_feats)
+            animal_obs = obs_d[animal_start:animal_start + n_a * a_feats].reshape(n_a, a_feats)
 
             altitude_norm = float(drone_features[3])
             current_altitude = altitude_norm * (max_altitude + 1e-8)
 
             in_view = animal_obs[:, 0] > 0.5
-            is_target = animal_obs[:, 7] > 0.5
+            is_target = animal_obs[:, a_feats - 1] > 0.5
             visible_idx = np.where(in_view & is_target)[0]
 
             # ------------------------------------------------------------------

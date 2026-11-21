@@ -1,5 +1,5 @@
 import numpy as np
-from .vec import Vector
+from .vec import Vector, _norm, _cross3, _clip
 from .viewer import Viewer
 from .entity import Drone, Animal
 from .disturbance import disturbance_gain, analytic_upper_bound
@@ -281,12 +281,12 @@ class Env:
 
         for i in range(len(drone_positions)):
             for j in range(i + 1, len(drone_positions)):
-                if np.linalg.norm(drone_positions[i] - drone_positions[j]) < min_allowed:
+                if _norm(drone_positions[i] - drone_positions[j]) < min_allowed:
                     return False
 
         for dp in drone_positions:
             for ap in animal_positions:
-                if np.linalg.norm(dp - ap) < min_allowed:
+                if _norm(dp - ap) < min_allowed:
                     return False
 
         return True
@@ -468,7 +468,7 @@ class Env:
             target_yaw = prev_yaw + np.deg2rad(action["theta"])
             new_yaw = (1.0 - cam_interp_alpha) * prev_yaw + cam_interp_alpha * target_yaw
 
-            xy_norm = np.linalg.norm(prev_view[:2])
+            xy_norm = _norm(prev_view[:2])
             if xy_norm < 1e-8:
                 xy_norm = 1.0
 
@@ -477,7 +477,7 @@ class Env:
                 xy_norm * np.sin(new_yaw),
                 prev_view[2],
             ], dtype=np.float32)
-            new_view /= (np.linalg.norm(new_view) + 1e-8)
+            new_view /= (_norm(new_view) + 1e-8)
 
             drone.view_dir.setter(Vector(*new_view))
             drone.theta = action["theta"]
@@ -577,13 +577,13 @@ class Env:
         world_z = np.array([0.0, 0.0, 1.0], dtype=np.float32)
 
         x = drone.view_dir.to_numpy()
-        x = x / (np.linalg.norm(x) + 1e-8)
+        x = x / (_norm(x) + 1e-8)
 
-        y = np.cross(world_z, x)
-        y = y / (np.linalg.norm(y) + 1e-8)
+        y = _cross3(world_z, x)
+        y = y / (_norm(y) + 1e-8)
 
-        z = np.cross(x, y)
-        z = z / (np.linalg.norm(z) + 1e-8)
+        z = _cross3(x, y)
+        z = z / (_norm(z) + 1e-8)
 
         return x, y, z
 
@@ -598,7 +598,7 @@ class Env:
 
             for animal_pos in animal_positions:
                 rel_vec = drone_pos - animal_pos
-                distance = np.linalg.norm(rel_vec)
+                distance = _norm(rel_vec)
 
                 if distance > 1e-8:
                     dir_unit = rel_vec / distance
@@ -626,7 +626,7 @@ class Env:
 
         for i, dpos in enumerate(drone_positions):
             for apos in animal_positions:
-                dist = float(np.linalg.norm(dpos - apos))
+                dist = float(_norm(dpos - apos))
                 if dist < closest_dists[i]:
                     closest_dists[i] = dist
 
@@ -639,8 +639,8 @@ class Env:
         animal_heading[2] = 0.0
         animal_to_drone[2] = 0.0
 
-        h_norm = np.linalg.norm(animal_heading[:2])
-        r_norm = np.linalg.norm(animal_to_drone[:2])
+        h_norm = _norm(animal_heading[:2])
+        r_norm = _norm(animal_to_drone[:2])
 
         if h_norm < 1e-8 or r_norm < 1e-8:
             return None, None
@@ -685,13 +685,13 @@ class Env:
 
         for d, drone in enumerate(self.drones):
             x = drone.view_dir.to_numpy().astype(np.float32)
-            x = x / (np.linalg.norm(x) + 1e-8)
+            x = x / (_norm(x) + 1e-8)
 
-            y = np.cross(world_z, x)
-            y = y / (np.linalg.norm(y) + 1e-8)
+            y = _cross3(world_z, x)
+            y = y / (_norm(y) + 1e-8)
 
-            z = np.cross(x, y)
-            z = z / (np.linalg.norm(z) + 1e-8)
+            z = _cross3(x, y)
+            z = z / (_norm(z) + 1e-8)
 
             altitude = drone.pos.to_numpy()[2]
             altitude_norm = altitude / (drone.max_altitude + 1e-8)
@@ -721,7 +721,7 @@ class Env:
                     rel_x = np.dot(rel, x) / (self.drone_proximity_range + 1e-8)
                     rel_y = np.dot(rel, y) / (self.drone_proximity_range + 1e-8)
                     rel_z = np.dot(rel, z) / (self.drone_proximity_range + 1e-8)
-                    rel_dist = np.linalg.norm(rel) / (self.drone_proximity_range + 1e-8)
+                    rel_dist = _norm(rel) / (self.drone_proximity_range + 1e-8)
 
                     other_drone_features.extend([rel_x, rel_y, rel_z, rel_dist])
 
@@ -755,9 +755,9 @@ class Env:
                 v_cam_y = float(np.dot(animal_vel, y))
                 v_cam_z = float(np.dot(animal_vel, z))
 
-                dist_norm = float(np.clip(distance / (drone.view_range + 1e-8), 0.0, 1.0))
-                v_norm = float(np.clip(v_angle / (v_max + 1e-8), -1.0, 1.0))
-                h_norm = float(np.clip(h_angle / (h_max + 1e-8), -1.0, 1.0))
+                dist_norm = float(_clip(distance / (drone.view_range + 1e-8), 0.0, 1.0))
+                v_norm = float(_clip(v_angle / (v_max + 1e-8), -1.0, 1.0))
+                h_norm = float(_clip(h_angle / (h_max + 1e-8), -1.0, 1.0))
 
                 if in_view:
                     self.last_seen_dist[d, a] = dist_norm
@@ -837,7 +837,7 @@ class Env:
                     self.config,
                 ) * drone.disturbance_mult
 
-                gain = float(np.clip(gain, 0.0, 1.0))
+                gain = float(_clip(gain, 0.0, 1.0))
                 disturbances.append(gain)
                 animal.max_single_disturbance = max(animal.max_single_disturbance, gain)
 
@@ -851,13 +851,13 @@ class Env:
                 animal.disturbance += influence
                 escape_vec += escape_vecs[idx] * influence
 
-            norm = np.linalg.norm(escape_vec)
+            norm = _norm(escape_vec)
             if norm > 1e-8:
                 animal.escape_dir = escape_vec / norm
             else:
                 animal.escape_dir = animal.vel_dir.to_numpy()
 
-            animal.disturbance = float(np.clip(animal.disturbance, 0.0, 1.0))
+            animal.disturbance = float(_clip(animal.disturbance, 0.0, 1.0))
             max_single_overall = max(max_single_overall, animal.max_single_disturbance)
 
         self.last_max_single_disturbance = float(max_single_overall)
@@ -900,7 +900,7 @@ class Env:
                 rel = drone.pos.to_numpy().astype(np.float32) - animal.pos.to_numpy().astype(np.float32)
                 rel[2] = 0.0
 
-                norm = np.linalg.norm(rel[:2])
+                norm = _norm(rel[:2])
                 if norm < max(self.min_view_sep_distance, 1e-8):
                     continue
 
@@ -925,13 +925,13 @@ class Env:
             return 0.0
 
         curr_dir = drone_action["vel_dir"].to_numpy().astype(np.float32)
-        curr_norm = np.linalg.norm(curr_dir)
+        curr_norm = _norm(curr_dir)
         if curr_norm <= 1e-8:
             return 0.0
         curr_dir /= curr_norm
 
         prev_dir = self.prev_vel_dirs[drone_idx]
-        prev_norm = np.linalg.norm(prev_dir)
+        prev_norm = _norm(prev_dir)
         if prev_norm > 1e-8:
             prev_dir = prev_dir / prev_norm
         else:
@@ -971,7 +971,7 @@ class Env:
 
         for i in range(self.drone_count):
             for j in range(i + 1, self.drone_count):
-                dist = float(np.linalg.norm(drone_positions[i] - drone_positions[j]))
+                dist = float(_norm(drone_positions[i] - drone_positions[j]))
                 min_drone_drone_dist = min(min_drone_drone_dist, dist)
 
                 drone_drone_penalties.append(
@@ -988,7 +988,7 @@ class Env:
 
         for i in range(self.drone_count):
             for a in range(self.animal_count):
-                dist = float(np.linalg.norm(drone_positions[i] - animal_positions[a]))
+                dist = float(_norm(drone_positions[i] - animal_positions[a]))
                 min_drone_animal_dist = min(min_drone_animal_dist, dist)
 
                 drone_animal_penalties.append(
@@ -1040,7 +1040,7 @@ class Env:
             return self.current_wind
 
         direction = np.array(self.wind_cfg.get("direction", [1, 0, 0]), dtype=np.float32)
-        direction = direction / (np.linalg.norm(direction) + 1e-8)
+        direction = direction / (_norm(direction) + 1e-8)
 
         strength = float(self.wind_cfg.get("strength", 0.0))
         base = direction * strength

@@ -1,0 +1,64 @@
+CRW_CFG:
+  persistence: 0.9249999999999999
+  turn_sigma: 0.405
+  target_speed: 0.27113858803878094
+  speed_sigma: 0.05663513843992424
+  speed_smooth: 0.005130393526340704
+  bias_gain: 0.0
+EE_CFG:
+  explore_cfg:
+    persistence: 0.9249999999999999
+    turn_sigma: 0.20750000000000002
+    target_speed: 0.42833600385861353
+    speed_sigma: 0.07303380358563791
+    speed_smooth: 0.005425870088132223
+    bias_gain: 0.0
+  exploit_cfg:
+    persistence: 0.375
+    turn_sigma: 0.6025
+    target_speed: 0.0657782972670408
+    speed_sigma: 0.029281411984433892
+    speed_smooth: 0.13717222995602885
+    bias_gain: 0.0
+  time_to_leave: 5.0
+POI_CFG:
+  explore_cfg:
+    persistence: 0.9249999999999999
+    turn_sigma: 0.20750000000000002
+    target_speed: 0.42833600385861353
+    speed_sigma: 0.07303380358563791
+    speed_smooth: 0.005425870088132223
+    bias_gain: 0.2
+  exploit_cfg:
+    persistence: 0.375
+    turn_sigma: 0.6025
+    target_speed: 0.0657782972670408
+    speed_sigma: 0.029281411984433892
+    speed_smooth: 0.13717222995602885
+    bias_gain: 0.0
+  arrive_dist: 15.0
+  time_to_leave: 5.0
+LPOI_CFG:
+  explore_cfg:
+    persistence: 0.9249999999999999
+    turn_sigma: 0.20750000000000002
+    target_speed: 0.42833600385861353
+    speed_sigma: 0.07303380358563791
+    speed_smooth: 0.005425870088132223
+    bias_gain: 0.2
+  exploit_cfg:
+    persistence: 0.375
+    turn_sigma: 0.6025
+    target_speed: 0.0657782972670408
+    speed_sigma: 0.029281411984433892
+    speed_smooth: 0.13717222995602885
+    bias_gain: 0.0
+  arrive_dist: 15.0
+  time_to_leave: 5.0
+  epsilon: 0.2
+  learning_rate: 0.3
+  disturbance_penalty: 1.0
+REPLAY_CFG:
+  manifest_path: ./track_segments/zebras/episodes/all/manifest.parquet
+  selection: random
+  zero_centered: false

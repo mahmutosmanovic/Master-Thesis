@@ -700,6 +700,52 @@ def prepare_pigeons(input_path="data/pigeons", out_dir="track_segments/pigeons")
 
     print("--- Finished preparation for pigeons ---")
 
+def prepare_zebras(input_path="data/zebras/observation088_utm_tracks.npy", out_dir="track_segments/zebras", fps=30, sample_interval_s=1.0):
+    print("--- Preparing drone tracks for zebras ---")
+
+    tracks = np.load(input_path, allow_pickle=False)[:, ::int(round(fps * sample_interval_s))]
+    n_individuals, n_samples, _ = tracks.shape
+    df = pd.DataFrame({
+        "individual": np.repeat(np.arange(n_individuals), n_samples),
+        "t": np.tile(np.arange(n_samples) * sample_interval_s, n_individuals),
+        "x": tracks[:, :, 0].ravel(),
+        "y": tracks[:, :, 1].ravel(),
+    })
+
+    print("NA Values:")
+    df = df.dropna()
+    print(df.isna().any())
+    print()
+
+    df = dt_from_t(df, id_col="individual")
+    df = segments_from_dt(df, max_gap=20, id_col="individual")
+
+    df = add_step_metrics(df, group_cols=["individual", "segment"])
+    df = split_segments_on_motion(df, id_col="individual", segment_col="segment", max_speed=20)
+
+    df = reset_first_dt_in_segment(df)
+    df = add_step_metrics(df, group_cols=["individual", "segment"])
+
+    df = filter_min_segment_points(df, min_points=100)
+    df = filter_min_segment_time(df, min_time=205)
+    df = filter_min_segment_extent(df, min_extent=100)
+    df = segment_t_from_dt(df)
+
+    report_dir = Path(out_dir).parent / "report" / Path(out_dir).name
+    plot_speed_binned(df, report_dir)
+
+    save_full_and_episode_versions(
+        df,
+        out_dir=out_dir,
+        id_col="individual",
+        time_col=None,
+        episode_duration_s=204.7,
+        test_frac=0.3,
+        split_seed=42,
+    )
+
+    print("--- Finished preparation for zebras ---")
+
 if __name__ == "__main__":
     prepare_pigeons()
     prepare_jackals()

@@ -1,4 +1,5 @@
 import numpy as np
+from .vec import _norm, _clip
 import matplotlib.pyplot as plt
 import matplotlib.transforms as transforms
 from matplotlib.colors import LinearSegmentedColormap
@@ -39,12 +40,12 @@ def disturbance_gain(dist_vec, drone_vel_dir, animal_vel_dir, config):
     )
     utility_base = 1.0 - np.exp(-s)
 
-    g_an = np.clip(1.0 - config.w_angle * angle_eff, 0.0, 1.0)
-    g_he = np.clip(1.0 - config.w_heading * heading_eff, 0.0, 1.0)
-    g_ax = np.clip(1.0 - config.w_axis * axis_eff, 0.0, 1.0)
+    g_an = _clip(1.0 - config.w_angle * angle_eff, 0.0, 1.0)
+    g_he = _clip(1.0 - config.w_heading * heading_eff, 0.0, 1.0)
+    g_ax = _clip(1.0 - config.w_axis * axis_eff, 0.0, 1.0)
 
     utility = utility_base * g_an * g_he * g_ax
-    disturbance = 1.0 - np.clip(utility, 0.0, 1.0)
+    disturbance = 1.0 - _clip(utility, 0.0, 1.0)
     return float(disturbance)
 
 # Analytic base-only maximum (radial + z only)
@@ -123,14 +124,14 @@ def heading_gain(dist_vec, drone_vel_dir):
     v = np.asarray(drone_vel_dir, dtype=float)
     d = np.asarray(dist_vec, dtype=float)
 
-    v_norm = np.linalg.norm(v)
-    d_norm = np.linalg.norm(d)
+    v_norm = _norm(v)
+    d_norm = _norm(d)
 
     if v_norm < 1e-8 or d_norm < 1e-8:
         return 0.0
 
     cos_theta = np.dot(v, d) / (v_norm * d_norm)
-    cos_theta = np.clip(cos_theta, -1.0, 1.0)
+    cos_theta = _clip(cos_theta, -1.0, 1.0)
 
     return max(0.0, -cos_theta)
 
@@ -142,8 +143,8 @@ def animal_axis_gain(dist_vec, animal_vel_dir):
     d_xy = d[:2]
     a_xy = a[:2]
 
-    d_norm = np.linalg.norm(d_xy)
-    a_norm = np.linalg.norm(a_xy)
+    d_norm = _norm(d_xy)
+    a_norm = _norm(a_xy)
 
     if d_norm < 1e-8 or a_norm < 1e-8:
         return 0.0
@@ -152,7 +153,7 @@ def animal_axis_gain(dist_vec, animal_vel_dir):
     a_u = a_xy / a_norm
 
     # abs -> front and back both high, side low
-    cos_phi = np.clip(np.dot(d_u, a_u), -1.0, 1.0)
+    cos_phi = _clip(np.dot(d_u, a_u), -1.0, 1.0)
     return abs(cos_phi)
 
 def speed_gain(drone_vel_speed, v_min=2, v_max=8):

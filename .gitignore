@@ -6,6 +6,8 @@
 track_segments.7z
 /table
 /papers
+/overleaf
+/latex_build
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

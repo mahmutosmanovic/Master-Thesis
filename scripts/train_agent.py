@@ -1,6 +1,6 @@
 # config
 from config import load_config
-from .run_utils import create_run_dir, save_config_snapshot
+from .run_utils import create_run_dir, save_config_snapshot, resolve_run_dir
 
 # environment
 from environment import Env
@@ -14,6 +14,7 @@ from model import MAPPOAgent
 # standard modules
 import os
 import csv
+import shutil
 import argparse
 import subprocess
 import numpy as np
@@ -296,6 +297,13 @@ def main(config, agent_type="ppo", use_wandb=False, device="cpu"):
     done = False
 
     curr_steps = 0
+    if args.resume is not None:
+        resume_dir = resolve_run_dir(args.resume)
+        for csv_file in resume_dir.glob("*.csv"):
+            shutil.copy(csv_file, Path(config.run_dir) / csv_file.name)
+        shutil.copy(resume_dir / f"{agent_type}_last.pt", Path(config.run_dir) / f"{agent_type}_resumed.pt")
+        agent.load_models(name="resumed")
+        curr_steps = agent.train_step
     episode_reward = 0.0
     max_rew = -np.inf
 
@@ -311,7 +319,7 @@ def main(config, agent_type="ppo", use_wandb=False, device="cpu"):
         saved_steps = {stp: False for stp in save_steps}
 
     try:
-        with tqdm(total=total_steps, desc="Training") as pbar:
+        with tqdm(total=total_steps, initial=curr_steps, desc="Training") as pbar:
             while curr_steps < total_steps:
                 rollout_steps = 1 if agent_type == "sac" else min(
                     config.model.sampling.rollout_steps,
@@ -427,6 +435,7 @@ def _init_argparse():
     parser.add_argument("--schedule_spawn", action="store_true", help="Enable animal spawn radius scheduling")
     parser.add_argument("--randomize_dr_scale", action="store_true", help="Enable reward tradeoff randomization")
     parser.add_argument("--save_every", type=int, default=None, help="Random seed")
+    parser.add_argument("--resume", type=str, default=None, help="Run folder to continue from its last checkpoint")
     return parser.parse_args()
 
 
@@ -436,6 +445,8 @@ if __name__ == "__main__":
     cfg = load_config(args.config)
     cfg["seed"] = args.seed
     cfg["agent_type"] = args.agent
+    if args.resume is not None:
+        cfg["resumed_from"] = args.resume
 
     run_dir = create_run_dir(cfg, args.seed)
 

@@ -112,3 +112,35 @@ class Vector:
 
 
 
+
+
+# --- Fast scalar/3-vector helpers --------------------------------------------
+# Drop-in replacements for np.linalg.norm / np.cross / np.clip on single 3-vectors
+# and scalars. They perform exactly the same floating-point operations as numpy
+# (same dtype promotion, same operation order), so results are bit-identical;
+# they only skip numpy's per-call dispatch overhead.
+
+def _norm(v):
+    """np.linalg.norm(v) for a 1-D vector (numpy computes sqrt(x.dot(x)))."""
+    v = np.asarray(v)
+    if v.dtype.kind not in "fc":
+        v = v.astype(float)
+    v = v.ravel(order="K")
+    return np.sqrt(v.dot(v))
+
+
+def _cross3(a, b):
+    """np.cross(a, b) for two length-3 vectors (numpy: cp0 = a1*b2 - a2*b1, ...)."""
+    dtype = np.promote_types(a.dtype, b.dtype)
+    a0, a1, a2 = a.astype(dtype, copy=False)
+    b0, b1, b2 = b.astype(dtype, copy=False)
+    return np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0], dtype=dtype)
+
+
+def _clip(x, lo, hi):
+    """np.clip for a scalar: minimum(maximum(x, lo), hi), NaN passes through."""
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x

@@ -3,11 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-manifests=(
-  "pigeons"
-  "jackals"
-  "spur_winged_lapwings"
-)
+manifests=(${ANIMALS:-pigeons jackals spur_winged_lapwings})
 
 poi_inferences=(
   "km_sm"
@@ -32,6 +28,11 @@ for animal in "${manifests[@]}"; do
         arrive_dist=50
         bias_gain=0.2
         poi_eps=75
+        ;;
+      zebras)
+        arrive_dist=15
+        bias_gain=0.2
+        poi_eps=10
         ;;
       *)
         echo "Unknown animal: $animal" >&2
